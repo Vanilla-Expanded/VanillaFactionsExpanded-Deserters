@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -24,8 +25,8 @@ public class DeserterTabWorker_Services : DeserterTabWorker
         base.Notify_Open(parent);
         WorldComponent_Deserters.Instance.EnsureQuestListFilled();
 
-        if (WorldComponent_Deserters.Instance.ServiceQuests.Count > 0)
-            selected ??= WorldComponent_Deserters.Instance.ServiceQuests[0];
+        var quests = WorldComponent_Deserters.Instance.ServiceQuests;
+        if (!quests.Contains(selected)) selected = quests.FirstOrDefault();
     }
 
     public override void DoLeftPart(Rect inRect)
@@ -70,7 +71,11 @@ public class DeserterTabWorker_Services : DeserterTabWorker
         {
             var rect = inRect.TakeTopPart(30);
             rect.TakeLeftPart(3);
-            if (Widgets.ButtonInvisible(rect)) selected = quest;
+            if (Widgets.ButtonInvisible(rect))
+            {
+                selected = quest;
+                SoundDefOf.Click.PlayOneShotOnCamera();
+            }
             if (quest == selected) Widgets.DrawHighlightSelected(rect);
             rect = rect.ContractedBy(3f);
             GUI.DrawTexture(rect.TakeLeftPart(35).ContractedBy(2.5f, 0), TexDeserters.DeserterQuestTex);
@@ -145,18 +150,17 @@ public class DeserterTabWorker_Services : DeserterTabWorker
 
         var basketRect = inRect.TakeTopPart(150);
         selected.GetIntelCost(out var intelCost, out var criticalIntelCost);
+        var quests = WorldComponent_Deserters.Instance.ServiceQuests;
+        var canActivate = selected.State == QuestState.NotYetAccepted && quests.Contains(selected);
         if (DesertersUIUtility.DoPurchaseButton(basketRect.TakeRightPart(150).ContractedBy(30).TopPartPixels(60), "VFED.Activate".Translate(), intelCost,
-                criticalIntelCost,
-                Parent))
+                criticalIntelCost, Parent, forceDisabled: !canActivate))
         {
             selected.hidden = false;
             selected.hiddenInUI = false;
-            WorldComponent_Deserters.Instance.ServiceQuests.Remove(selected);
+            quests.Remove(selected);
             WorldComponent_Deserters.Instance.EnsureQuestListFilled();
-            selected.Accept(null);
-            Parent.Close();
-            MainButtonDefOf.Quests.Worker.Activate();
-            ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(selected);
+            DesertersUIUtility.AcceptQuest(selected, Parent);
+            selected = null;
         }
 
         DesertersUIUtility.DrawIntelCost(ref basketRect, "VFED.TotalQuestCost".Translate(), intelCost, criticalIntelCost);
@@ -204,30 +208,10 @@ public class DeserterTabWorker_Services : DeserterTabWorker
         GenUI.DrawTextureWithMaterial(inRect, Command.BGTex, null);
         Widgets.DrawTextureFitted(inRect, service.Icon, 0.85f);
         GUI.color = Color.white;
-        if (Widgets.ButtonInvisible(inRect))
+        if (Widgets.ButtonInvisible(inRect) && Parent.TrySpendIntel(cost, service.useCriticalIntel, service.tryWorker?.Call))
         {
-            if (service.useCriticalIntel)
-            {
-                if (cost > Parent.TotalCriticalIntel)
-                    Messages.Message("VFED.NotEnough".Translate(VFED_DefOf.VFED_CriticalIntel.LabelCap, cost, Parent.TotalCriticalIntel),
-                        MessageTypeDefOf.RejectInput, false);
-                else
-                {
-                    Parent.TrySpendIntel(0, cost);
-                    service.worker.Call();
-                }
-            }
-            else
-            {
-                if (cost > Parent.TotalIntel)
-                    Messages.Message("VFED.NotEnough".Translate(VFED_DefOf.VFED_Intel.LabelCap, cost, Parent.TotalIntel),
-                        MessageTypeDefOf.RejectInput, false);
-                else
-                {
-                    Parent.TrySpendIntel(cost, 0);
-                    service.worker.Call();
-                }
-            }
+            service.worker?.Call();
+            service.soundOnSuccess?.PlayOneShotOnCamera();
         }
 
         var labelCap = service.LabelCap;

@@ -33,6 +33,11 @@
     <VFED.TotalQuestCost>Total quest cost</VFED.TotalQuestCost>
     <VFED.Activate>Activate</VFED.Activate>
     <VFED.OtherServices>Other services</VFED.OtherServices>
+    <VFED.VisibilityAlreadyZero>Visibility is already at zero.</VFED.VisibilityAlreadyZero>
+    <VFED.NoEligibleGoodwillFaction>Goodwill can't be increased with any faction right now.</VFED.NoEligibleGoodwillFaction>
+    <VFED.ServiceGoodwillFailed>The deserters couldn't improve your goodwill with {0}.</VFED.ServiceGoodwillFailed>
+    <VFED.NoActiveImperialResponse>There is no active imperial response to delay.</VFED.NoActiveImperialResponse>
+    <VFED.TauntImperialsFailed>The deserters couldn't provoke an imperial raid on this map.</VFED.TauntImperialsFailed>
     <VFED.Rewards>Rewards</VFED.Rewards>
     <VFED.PlotDesc>Plot description</VFED.PlotDesc>
     <VFED.PlotTarget>Target: {0}</VFED.PlotTarget>

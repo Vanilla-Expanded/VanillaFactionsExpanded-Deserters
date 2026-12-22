@@ -42,14 +42,17 @@ public static class DesertersUIUtility
     public static bool DoPurchaseButton(Rect inRect, string text, int intelCost, int criticalIntelCost, Dialog_DeserterNetwork parent, bool forceDisabled = false)
     {
         if (!parent.HasIntel(intelCost, criticalIntelCost) || forceDisabled) GUI.color = Color.grey;
-        if (Widgets.ButtonText(inRect, text) && !forceDisabled && parent.TrySpendIntel(intelCost, criticalIntelCost))
-        {
-            SoundDefOf.ExecuteTrade.PlayOneShotOnCamera();
-            GUI.color = Color.white;
-            return true;
-        }
-
+        var purchased = Widgets.ButtonText(inRect, text) && !forceDisabled && parent.TrySpendIntel(intelCost, criticalIntelCost);
         GUI.color = Color.white;
-        return false;
+        return purchased;
+    }
+
+    public static void AcceptQuest(Quest quest, Dialog_DeserterNetwork parent)
+    {
+        quest.Accept(null);
+        SoundDefOf.Quest_Accepted.PlayOneShotOnCamera();
+        parent.Close();
+        MainButtonDefOf.Quests.Worker.Activate();
+        ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(quest);
     }
 }

@@ -65,9 +65,11 @@ public static class Utilities
             totalAmount * 0.125f * WorldComponent_Deserters.Instance.VisibilityLevel.contrabandTimeToReceiveModifier,
             totalAmount * 0.25f * WorldComponent_Deserters.Instance.VisibilityLevel.contrabandTimeToReceiveModifier);
 
-    public static float SiteExistTime(int totalAmount) =>
-        (totalAmount >= 25 ? -Mathf.Log(totalAmount - 24) + 5 : 30 - totalAmount)
-      * WorldComponent_Deserters.Instance.VisibilityLevel.contrabandSiteTimeActiveModifier;
+    public static float SiteExistTime(int totalAmount)
+    {
+        var days = totalAmount >= 25 ? 5f - Mathf.Log(totalAmount - 24) : 30 - totalAmount;
+        return Mathf.Max(1f, days * WorldComponent_Deserters.Instance.VisibilityLevel.contrabandSiteTimeActiveModifier);
+    }
 
     public static int DaysToTicks(this float days) => Mathf.RoundToInt(days * GenDate.TicksPerDay);
 

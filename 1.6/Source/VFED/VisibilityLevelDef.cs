@@ -82,40 +82,76 @@ public class VisibilityEffect_RaidChance : VisibilityEffect
 
 public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
 {
-    private static bool active;
+    public override void OnActivate() => WorldComponent_Deserters.Instance.Bombardment.Start();
 
-    public override void OnActivate()
+    public override void OnLoadActive() => WorldComponent_Deserters.Instance.Bombardment.Resume();
+
+    public override void OnDeactivate() => WorldComponent_Deserters.Instance.Bombardment.Stop();
+}
+
+internal sealed class AerodroneBombardment : IExposable
+{
+    private int nextTick = -1;
+    private bool warned;
+    private bool active;
+
+    public void Start()
     {
-        base.OnActivate();
         active = true;
-
-        Utilities.Schedule(Schedule, Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay));
+        warned = false;
+        nextTick = Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay);
     }
 
-    public override void OnLoadActive()
+    public void Resume()
     {
-        base.OnLoadActive();
-        active = true;
+        if (nextTick < 0) Start();
+        else active = true;
     }
 
-    public override void OnDeactivate()
+    public void Stop()
     {
-        base.OnDeactivate();
         active = false;
+        nextTick = -1;
+        warned = false;
     }
 
-    private static void Schedule()
+    public void Tick()
     {
-        if (!active) return;
-        Find.LetterStack.ReceiveLetter(LetterMaker.MakeLetter("VFED.AerodroneBombardment".Translate(),
-            "VFED.AerodroneBombardment.Desc".Translate(Faction.OfEmpire.NameColored), LetterDefOf.NegativeEvent, Faction.OfEmpire));
-        Utilities.Schedule(Trigger, Find.TickManager.TicksGame + 60f.SecondsToTicks());
+        if (!active || Find.TickManager.TicksGame < nextTick) return;
+        if (!warned)
+        {
+            warned = true;
+            nextTick = Find.TickManager.TicksGame + 60f.SecondsToTicks();
+            Find.LetterStack.ReceiveLetter(LetterMaker.MakeLetter("VFED.AerodroneBombardment".Translate(),
+                "VFED.AerodroneBombardment.Desc".Translate(Faction.OfEmpire.NameColored), LetterDefOf.NegativeEvent, Faction.OfEmpire));
+            return;
+        }
+
+        Trigger();
+        if (active) Start();
+    }
+
+    public void ExposeData()
+    {
+        Scribe_Values.Look(ref nextTick, nameof(nextTick), -1);
+        Scribe_Values.Look(ref warned, nameof(warned));
+    }
+
+    public bool TryImportLegacyEvent(string action, int tick)
+    {
+        var strike = action.StartsWith("Trigger.VFED.VisibilityEffect_AerodroneBombardment,", System.StringComparison.Ordinal);
+        if (!strike && !action.StartsWith("Schedule.VFED.VisibilityEffect_AerodroneBombardment,", System.StringComparison.Ordinal)) return false;
+        if (nextTick < 0 || tick < nextTick)
+        {
+            nextTick = tick;
+            warned = strike;
+        }
+
+        return true;
     }
 
     private static void Trigger()
     {
-        if (!active) return;
-
         static bool IsPlayer(Thing t) => t.Faction.IsPlayerSafe();
 
         foreach (var map in Find.Maps.Where(map => map.IsPlayerHome))
@@ -140,8 +176,6 @@ public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
                     target.Position.DoAerodroneStrike(map);
                 }
         }
-
-        Utilities.Schedule(Schedule, Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay));
     }
 }
 
@@ -163,10 +197,13 @@ public class VisibilityEffect_GameCondition : VisibilityEffect
     public float durationDays;
     public GameConditionDef gameCondition;
 
+    public override void OnLoadActive() => OnActivate();
+
     public override void OnActivate()
     {
         base.OnActivate();
-        if (!Find.World.GameConditionManager.ActiveConditions.Any(cond => cond.def == gameCondition))
+        if (!Find.World.GameConditionManager.ActiveConditions.Any(cond =>
+                cond.def == gameCondition && cond is not GameCondition_DivineInferno { BombardmentEnded: true }))
             Find.World.GameConditionManager.RegisterCondition(GameConditionMaker.MakeCondition(gameCondition, durationDays.DaysToTicks()));
     }
 

@@ -49,40 +49,37 @@ public static class ContrabandManager
 
     public static void AddToCart(ThingDef item, ContrabandExtension ext)
     {
-        if (ext.useCriticalIntel) TotalCostCriticalIntel += ext.TotalIntelCost();
-        else TotalCostIntel += ext.TotalIntelCost();
-
-        TotalAmount++;
-
-        if (ShoppingCart.ContainsKey((item, ext))) ShoppingCart[(item, ext)]++;
-        else ShoppingCart.Add((item, ext), 1);
+        var key = (item, ext);
+        ShoppingCart.TryGetValue(key, out var count);
+        ShoppingCart[key] = count + 1;
+        RecalculateTotals();
     }
 
     public static void RemoveFromCart(ThingDef item, ContrabandExtension ext, bool all = false)
     {
-        if (all)
-        {
-            var amount = ShoppingCart[(item, ext)];
-            TotalAmount -= amount;
-            var totalCost = ext.TotalIntelCost() * amount;
-            if (ext.useCriticalIntel) TotalCostCriticalIntel -= totalCost;
-            else TotalCostIntel -= totalCost;
-            ShoppingCart.Remove((item, ext));
-        }
-        else
-        {
-            if (ShoppingCart[(item, ext)] == 1) ShoppingCart.Remove((item, ext));
-            else ShoppingCart[(item, ext)]--;
-            TotalAmount--;
-            if (ext.useCriticalIntel) TotalCostCriticalIntel -= ext.TotalIntelCost();
-            else TotalCostIntel -= ext.TotalIntelCost();
-        }
+        var key = (item, ext);
+        if (!ShoppingCart.TryGetValue(key, out var count)) return;
+        if (all || count == 1) ShoppingCart.Remove(key);
+        else ShoppingCart[key] = count - 1;
+        RecalculateTotals();
     }
 
     public static void ClearCart()
     {
         ShoppingCart.Clear();
-        TotalCostIntel = TotalCostCriticalIntel = 0;
+        RecalculateTotals();
+    }
+
+    internal static void RecalculateTotals()
+    {
+        TotalAmount = TotalCostIntel = TotalCostCriticalIntel = 0;
+        foreach (var ((_, ext), count) in ShoppingCart)
+        {
+            var cost = ext.TotalIntelCost() * count;
+            if (ext.useCriticalIntel) TotalCostCriticalIntel += cost;
+            else TotalCostIntel += cost;
+            TotalAmount += count;
+        }
     }
 
     public static bool TryGiveExtension(ThingDef item, out ContrabandExtension ext)

@@ -10,11 +10,14 @@ namespace VFED;
 
 public class GameCondition_DivineInferno : GameCondition
 {
+    private const int CooldownTicks = 10 * GenDate.TicksPerDay;
+
     private int bombardmentEndTick;
     private int bombardmentStartTick;
     private bool sentStartLetter;
+    private bool cooldownStarted;
     private bool BombardmentActive => Find.TickManager.TicksGame >= bombardmentStartTick;
-    private bool BombardmentEnded => Find.TickManager.TicksGame >= bombardmentEndTick;
+    internal bool BombardmentEnded => Find.TickManager.TicksGame >= bombardmentEndTick;
 
     private string Forecast =>
         "\n" + "VFED.GlassingDate".Translate().CapitalizeFirst() + ": " + GenDate.DateFullStringAt(GenDate.TickGameToAbs(bombardmentStartTick),
@@ -34,16 +37,15 @@ public class GameCondition_DivineInferno : GameCondition
         bombardmentStartTick = startTick + Duration;
         Duration += 5f.SecondsToTicks() * 30;
         bombardmentEndTick = bombardmentStartTick + 5f.SecondsToTicks() * 30;
-        Duration += GenDate.TicksPerDay * 10;
+        Duration += CooldownTicks;
     }
 
-    public override float TemperatureOffset() =>
-        BombardmentActive
-            ? BombardmentEnded
-                ? Mathf.Lerp(0, 200,
-                    Mathf.InverseLerp(0, GenDate.TicksPerDay * 10, bombardmentEndTick - Find.TickManager.TicksGame))
-                : 200f
-            : 0f;
+    public override float TemperatureOffset()
+    {
+        if (!BombardmentActive) return 0f;
+        var elapsed = Find.TickManager.TicksGame - bombardmentEndTick;
+        return Mathf.Lerp(200f, 0f, (float)elapsed / CooldownTicks);
+    }
 
     public override void GameConditionTick()
     {
@@ -74,11 +76,16 @@ public class GameCondition_DivineInferno : GameCondition
             }
             else if (WorldComponent_Deserters.Instance.Visibility <= 20) End();
         }
-        else if (WorldComponent_Deserters.Instance.Visibility > 20)
+        else if (!cooldownStarted)
         {
-            WorldComponent_Deserters.Instance.Visibility = 10;
-            WorldComponent_Deserters.Instance.Notify_VisibilityChanged();
+            cooldownStarted = true;
             ForcedMusicManager.EndSong(VFED_DefOf.VFED_DivineInferno);
+            var deserters = WorldComponent_Deserters.Instance;
+            if (deserters.Active)
+            {
+                deserters.Visibility = 10;
+                deserters.Notify_VisibilityChanged();
+            }
         }
     }
 
@@ -88,5 +95,6 @@ public class GameCondition_DivineInferno : GameCondition
         Scribe_Values.Look(ref bombardmentStartTick, nameof(bombardmentStartTick));
         Scribe_Values.Look(ref bombardmentEndTick, nameof(bombardmentEndTick));
         Scribe_Values.Look(ref sentStartLetter, nameof(sentStartLetter));
+        if (Scribe.mode == LoadSaveMode.PostLoadInit) cooldownStarted = BombardmentEnded;
     }
 }

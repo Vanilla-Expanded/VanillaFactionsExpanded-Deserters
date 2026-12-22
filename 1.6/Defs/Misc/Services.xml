@@ -6,7 +6,8 @@
         <description>Use intel to convince the deserter network to clear your name and reduce your visibility by 1.</description>
         <iconPath>DeserterServices/Service_LowerVisibility</iconPath>
         <intelCost>1</intelCost>
-        <worker>VFED.DeserterServiceWorkers:LowerVisibility</worker>
+        <tryWorker>VFED.DeserterServiceWorkers:TryLowerVisibility</tryWorker>
+        <soundOnSuccess>Click</soundOnSuccess>
     </VFED.DeserterServiceDef>
     <VFED.DeserterServiceDef>
         <defName>VFED_CallShuttle</defName>
@@ -15,6 +16,7 @@
         <iconPath>DeserterServices/Service_CallShuttle</iconPath>
         <intelCost>10</intelCost>
         <worker>VFED.DeserterServiceWorkers:CallShuttle</worker>
+        <soundOnSuccess>Click</soundOnSuccess>
     </VFED.DeserterServiceDef>
     <VFED.DeserterServiceDef>
         <defName>VFED_IncreaseGoodwill</defName>
@@ -22,7 +24,7 @@
         <description>Trade intel to convince the deserter network to increase your goodwill with a random faction by 5.</description>
         <iconPath>DeserterServices/Service_IncreaseGoodwill</iconPath>
         <intelCost>5</intelCost>
-        <worker>VFED.DeserterServiceWorkers:IncreaseGoodwill</worker>
+        <tryWorker>VFED.DeserterServiceWorkers:TryIncreaseGoodwill</tryWorker>
     </VFED.DeserterServiceDef>
     <VFED.DeserterServiceDef>
         <defName>VFED_DelayResponse</defName>
@@ -30,7 +32,8 @@
         <description>Trade intel to convince the deserter network to create a distraction, increasing the response time on all currently ongoing operations where the counter is already ticking down. This delays the response by 1 minute. Can be used several times.</description>
         <iconPath>DeserterServices/Service_DelayResponse</iconPath>
         <intelCost>5</intelCost>
-        <worker>VFED.DeserterServiceWorkers:DelayResponse</worker>
+        <tryWorker>VFED.DeserterServiceWorkers:TryDelayResponse</tryWorker>
+        <soundOnSuccess>Click</soundOnSuccess>
     </VFED.DeserterServiceDef>
     <VFED.DeserterServiceDef>
         <defName>VFED_TauntImperials</defName>
@@ -38,7 +41,8 @@
         <description>Spend intel to taunt imperial strike force to attack your colony.</description>
         <iconPath>DeserterServices/Service_TauntImperialForces</iconPath>
         <intelCost>5</intelCost>
-        <worker>VFED.DeserterServiceWorkers:TauntImperials</worker>
+        <tryWorker>VFED.DeserterServiceWorkers:TryTauntImperials</tryWorker>
+        <soundOnSuccess>Click</soundOnSuccess>
     </VFED.DeserterServiceDef>
     <VFED.DeserterServiceDef>
         <defName>VFED_ChangeCritical</defName>
@@ -48,5 +52,6 @@
         <intelCost>1</intelCost>
         <useCriticalIntel>true</useCriticalIntel>
         <worker>VFED.DeserterServiceWorkers:ChangeCritical</worker>
+        <soundOnSuccess>ExecuteTrade</soundOnSuccess>
     </VFED.DeserterServiceDef>
 </Defs>

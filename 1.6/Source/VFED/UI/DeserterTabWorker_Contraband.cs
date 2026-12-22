@@ -55,7 +55,11 @@ public class DeserterTabWorker_Contraband : DeserterTabWorker
                     Widgets.DefIcon(itemRect.TakeLeftPart(30), item);
                     Widgets.InfoCardButton(itemRect.TakeLeftPart(30).ContractedBy(1.5f), item);
                     itemRect.TakeLeftPart(20);
-                    if (Widgets.ButtonText(itemRect.TakeRightPart(30), ">")) AddToCart(item, ext);
+                    if (Widgets.ButtonText(itemRect.TakeRightPart(30), ">"))
+                    {
+                        AddToCart(item, ext);
+                        SoundDefOf.Tick_Low.PlayOneShotOnCamera();
+                    }
 
                     itemRect.TakeRightPart(10);
                     using (new TextBlock(TextAnchor.MiddleLeft)) Widgets.Label(itemRect.TakeRightPart(50), ext.TotalIntelCost().ToString());
@@ -89,10 +93,18 @@ public class DeserterTabWorker_Contraband : DeserterTabWorker
             Widgets.InfoCardButton(itemRect.TakeLeftPart(30).ContractedBy(1.5f), item);
             itemRect.TakeLeftPart(20);
             var buttonRect = itemRect.TakeRightPart(30);
-            if (count > 1 && Widgets.ButtonText(buttonRect, "0")) RemoveFromCart(item, ext, true);
+            if (count > 1 && Widgets.ButtonText(buttonRect, "0"))
+            {
+                RemoveFromCart(item, ext, true);
+                SoundDefOf.Tick_High.PlayOneShotOnCamera();
+            }
 
             buttonRect = itemRect.TakeRightPart(30);
-            if (Widgets.ButtonText(buttonRect, "<")) RemoveFromCart(item, ext);
+            if (Widgets.ButtonText(buttonRect, "<"))
+            {
+                RemoveFromCart(item, ext);
+                SoundDefOf.Tick_High.PlayOneShotOnCamera();
+            }
 
             itemRect.TakeRightPart(10);
             using (new TextBlock(TextAnchor.MiddleLeft)) Widgets.Label(itemRect.TakeRightPart(50), ext.TotalIntelCost().ToString());
@@ -113,6 +125,7 @@ public class DeserterTabWorker_Contraband : DeserterTabWorker
         if (DesertersUIUtility.DoPurchaseButton(buttonsRect.TakeTopPart(100).ContractedBy(25, 5), "VFED.Purchase".Translate(), TotalCostIntel,
                 TotalCostCriticalIntel, Parent, ShoppingCart.NullOrEmpty()))
         {
+            SoundDefOf.ExecuteTrade.PlayOneShotOnCamera();
             var slate = new Slate();
             slate.Set("delayTicks", Utilities.ReceiveTimeRange(TotalAmount).RandomInRange.DaysToTicks());
             slate.Set("availableTime", Utilities.SiteExistTime(TotalAmount).DaysToTicks());
@@ -128,6 +141,7 @@ public class DeserterTabWorker_Contraband : DeserterTabWorker
         if (DesertersUIUtility.DoPurchaseButton(buttonsRect.ContractedBy(25, 0), "VFED.RushDelivery".Translate(), TotalCostIntel * 2,
                 TotalCostCriticalIntel * 2, Parent, ShoppingCart.NullOrEmpty()))
         {
+            SoundDefOf.ExecuteTrade.PlayOneShotOnCamera();
             var things = new List<List<Thing>>();
             var curList = new List<Thing>();
             foreach (var ((thing, ext), count) in ShoppingCart)

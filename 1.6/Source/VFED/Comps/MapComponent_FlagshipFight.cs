@@ -107,8 +107,7 @@ public class MapComponent_FlagshipFight : MapComponent
             empire.hidden = true;
             deserterFaction.defeated = true;
 
-            WorldComponent_Deserters.Instance.Active = false;
-            WorldComponent_Deserters.Instance.Locked = true;
+            WorldComponent_Deserters.Instance.EndDesertion();
 
             foreach (var settlement in Find.WorldObjects.Settlements)
                 try

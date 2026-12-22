@@ -86,6 +86,9 @@ public class QuestPart_SpawnForces : QuestPart
     {
         base.ExposeData();
         Scribe_Values.Look(ref inSignal, nameof(inSignal));
+        Scribe_Values.Look(ref lord, nameof(lord), QuestNode_MakeLord.LordJobType.Unspecified);
+        if (Scribe.mode == LoadSaveMode.PostLoadInit && lord == QuestNode_MakeLord.LordJobType.Unspecified)
+            lord = quest?.root == VFED_DefOf.VFED_DeserterEndgame ? QuestNode_MakeLord.LordJobType.Assault : QuestNode_MakeLord.LordJobType.Defend;
         Scribe_References.Look(ref mapParent, nameof(mapParent));
         Scribe_Deep.Look(ref parms, nameof(parms));
     }

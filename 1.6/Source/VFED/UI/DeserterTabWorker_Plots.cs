@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 using VEF;
 using VEF.Utils;
 using VFEEmpire;
@@ -22,8 +23,9 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
     public override void Notify_Open(Dialog_DeserterNetwork parent)
     {
         base.Notify_Open(parent);
-        if (WorldComponent_Deserters.Instance.PlotMissions.NullOrEmpty()) WorldComponent_Deserters.Instance.InitializePlots();
-        selectedPlot ??= WorldComponent_Deserters.Instance.PlotMissions[0];
+        var plots = WorldComponent_Deserters.Instance.PlotMissions;
+        if (plots.NullOrEmpty()) WorldComponent_Deserters.Instance.InitializePlots();
+        if (selectedPlot?.Available != true || !plots.Contains(selectedPlot)) selectedPlot = plots.Find(plot => plot.Available);
     }
 
     public override void DoLeftPart(Rect inRect)
@@ -57,7 +59,11 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
 
             if (plot == selectedPlot) Widgets.DrawHighlightSelected(rect.ExpandedBy(2));
 
-            if (plot.Available && Widgets.ButtonInvisible(rect)) selectedPlot = plot;
+            if (plot.Available && Widgets.ButtonInvisible(rect))
+            {
+                selectedPlot = plot;
+                SoundDefOf.Click.PlayOneShotOnCamera();
+            }
 
             var iconRect = rect.TakeLeftPart(70);
 
@@ -93,6 +99,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
     {
         using (new TextBlock(GameFont.Medium))
             Widgets.Label(inRect.TakeTopPart(30).ContractedBy(3, 0), "VFED.PlotDesc".Translate());
+        if (selectedPlot?.quest == null) return;
         if (selectedPlot.quest.State == QuestState.NotYetAccepted)
         {
             Rect descRect;
@@ -107,10 +114,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
                     {
                         selectedPlot.quest.hidden = false;
                         selectedPlot.quest.hiddenInUI = false;
-                        selectedPlot.quest.Accept(null);
-                        Parent.Close();
-                        MainButtonDefOf.Quests.Worker.Activate();
-                        ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(selectedPlot.quest);
+                        DesertersUIUtility.AcceptQuest(selectedPlot.quest, Parent);
                     }, true));
                 desc = selectedPlot.quest.description.Resolve();
                 descRect = inRect.TakeTopPart(Text.CalcHeight(desc, inRect.width) + 14);
@@ -158,10 +162,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
                         selectedPlot.quest.hidden = false;
                         selectedPlot.quest.hiddenInUI = false;
                         approachChoices.Choose(approach);
-                        selectedPlot.quest.Accept(null);
-                        Parent.Close();
-                        MainButtonDefOf.Quests.Worker.Activate();
-                        ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(selectedPlot.quest);
+                        DesertersUIUtility.AcceptQuest(selectedPlot.quest, Parent);
                         break;
                     }
 
