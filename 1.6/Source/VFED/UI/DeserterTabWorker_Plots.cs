@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 using VEF;
 using VEF.Utils;
 using VFEEmpire;
@@ -57,7 +58,11 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
 
             if (plot == selectedPlot) Widgets.DrawHighlightSelected(rect.ExpandedBy(2));
 
-            if (plot.Available && Widgets.ButtonInvisible(rect)) selectedPlot = plot;
+            if (plot.Available && Widgets.ButtonInvisible(rect))
+            {
+                selectedPlot = plot;
+                SoundDefOf.Click.PlayOneShotOnCamera();
+            }
 
             var iconRect = rect.TakeLeftPart(70);
 
@@ -107,10 +112,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
                     {
                         selectedPlot.quest.hidden = false;
                         selectedPlot.quest.hiddenInUI = false;
-                        selectedPlot.quest.Accept(null);
-                        Parent.Close();
-                        MainButtonDefOf.Quests.Worker.Activate();
-                        ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(selectedPlot.quest);
+                        DesertersUIUtility.AcceptQuest(selectedPlot.quest, Parent);
                     }, true));
                 desc = selectedPlot.quest.description.Resolve();
                 descRect = inRect.TakeTopPart(Text.CalcHeight(desc, inRect.width) + 14);
@@ -158,10 +160,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
                         selectedPlot.quest.hidden = false;
                         selectedPlot.quest.hiddenInUI = false;
                         approachChoices.Choose(approach);
-                        selectedPlot.quest.Accept(null);
-                        Parent.Close();
-                        MainButtonDefOf.Quests.Worker.Activate();
-                        ((MainTabWindow_Quests)MainButtonDefOf.Quests.TabWindow).Select(selectedPlot.quest);
+                        DesertersUIUtility.AcceptQuest(selectedPlot.quest, Parent);
                         break;
                     }
 

@@ -1,9 +1,11 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 using VEF.Utils;
 
 namespace VFED;
@@ -38,7 +40,9 @@ public class Dialog_DeserterNetwork : Window
 
     public bool HasIntel(int num, bool useCritical) => useCritical ? num <= TotalCriticalIntel : num <= TotalIntel;
 
-    public bool TrySpendIntel(int normal, int critical)
+    public bool TrySpendIntel(int normal, int critical) => TrySpendIntel(normal, critical, null);
+
+    private bool TrySpendIntel(int normal, int critical, Func<bool> tryAction)
     {
         if (normal > TotalIntel)
         {
@@ -54,6 +58,12 @@ public class Dialog_DeserterNetwork : Window
             return false;
         }
 
+        if (tryAction != null && !tryAction())
+        {
+            SoundDefOf.ClickReject.PlayOneShotOnCamera();
+            return false;
+        }
+
         TradeUtility.LaunchThingsOfType(VFED_DefOf.VFED_Intel, normal, Map, null);
         TradeUtility.LaunchThingsOfType(VFED_DefOf.VFED_CriticalIntel, critical, Map, null);
 
@@ -63,13 +73,10 @@ public class Dialog_DeserterNetwork : Window
         return true;
     }
 
-    public bool TrySpendIntel(int num, bool useCritical)
-    {
-        int normal = 0, critical = 0;
-        if (useCritical) critical = num;
-        else normal = num;
-        return TrySpendIntel(normal, critical);
-    }
+    public bool TrySpendIntel(int num, bool useCritical) => TrySpendIntel(num, useCritical, null);
+
+    internal bool TrySpendIntel(int num, bool useCritical, Func<bool> tryAction) =>
+        useCritical ? TrySpendIntel(0, num, tryAction) : TrySpendIntel(num, 0, tryAction);
 
     public override void PostOpen()
     {

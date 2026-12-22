@@ -15,6 +15,8 @@ public class DeserterServiceDef : Def
     public string iconPath;
     public int intelCost;
     public bool useCriticalIntel;
+    public SoundDef soundOnSuccess;
+    public MethodReference<Func<bool>> tryWorker;
     public MethodReference<Action> worker;
 
     public override void PostLoad()
@@ -40,9 +42,16 @@ public class MethodReference<T> where T : Delegate
 
 public static class DeserterServiceWorkers
 {
-    public static void LowerVisibility()
+    public static void LowerVisibility() => TryLowerVisibility();
+    public static void IncreaseGoodwill() => TryIncreaseGoodwill();
+    public static void DelayResponse() => TryDelayResponse();
+    public static void TauntImperials() => TryTauntImperials();
+
+    public static bool TryLowerVisibility()
     {
+        if (WorldComponent_Deserters.Instance.Visibility <= 0) return false;
         Utilities.ChangeVisibility(-1);
+        return true;
     }
 
     public static void CallShuttle()
@@ -57,29 +66,43 @@ public static class DeserterServiceWorkers
         transportShip.AddJobs(ShipJobDefOf.WaitForever, ShipJobDefOf.Unload_Destination, ShipJobDefOf.FlyAway);
     }
 
-    public static void IncreaseGoodwill()
+    public static bool TryIncreaseGoodwill()
     {
-        if (Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5)).TryRandomElement(out var faction) &&
-            faction.TryAffectGoodwillWith(Faction.OfPlayer, 5))
-            Messages.Message("VFED.ServiceIncreasedGoodwill".Translate(faction.NameColored), MessageTypeDefOf.PositiveEvent);
+        if (!Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5)).TryRandomElement(out var faction) ||
+            !faction.TryAffectGoodwillWith(Faction.OfPlayer, 5)) return false;
+
+        Messages.Message("VFED.ServiceIncreasedGoodwill".Translate(faction.NameColored), MessageTypeDefOf.PositiveEvent);
+        return true;
     }
 
-    public static void DelayResponse()
+    public static bool TryDelayResponse()
     {
-        foreach (var part in Find.QuestManager.QuestsListForReading.SelectMany(quest => quest.PartsListForReading))
-            if (part is QuestPart_ImperialResponse { responseDef: not null } response)
+        var delayed = false;
+        foreach (var quest in Find.QuestManager.QuestsListForReading)
+        {
+            if (quest.State != QuestState.Ongoing) continue;
+            foreach (var part in quest.PartsListForReading)
+            {
+                if (part is not QuestPart_ImperialResponse { State: QuestPartState.Enabled, responseDef: not null } response ||
+                    response.responseTick <= Find.TickManager.TicksGame) continue;
+
                 response.responseTick += 60f.SecondsToTicks();
+                delayed = true;
+            }
+        }
+
+        return delayed;
     }
 
-    public static void TauntImperials()
+    public static bool TryTauntImperials()
     {
         var map = Find.CurrentMap;
-        if (IncidentDefOf.RaidEnemy.Worker.TryExecute(new()
-            {
-                points = StorytellerUtility.DefaultThreatPointsNow(map),
-                faction = Faction.OfEmpire,
-                target = map
-            })) { }
+        return IncidentDefOf.RaidEnemy.Worker.TryExecute(new()
+        {
+            points = StorytellerUtility.DefaultThreatPointsNow(map),
+            faction = Faction.OfEmpire,
+            target = map
+        });
     }
 
     public static void ChangeCritical()
