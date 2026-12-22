@@ -74,7 +74,8 @@ public static class DeserterServiceWorkers
 
     public static bool TryIncreaseGoodwill()
     {
-        if (!Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5)).TryRandomElement(out var faction))
+        if (!Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5) && f.PlayerGoodwill < 100)
+                .TryRandomElement(out var faction))
             return Reject("VFED.NoEligibleGoodwillFaction".Translate());
         if (!faction.TryAffectGoodwillWith(Faction.OfPlayer, 5))
             return Reject("VFED.ServiceGoodwillFailed".Translate(faction.NameColored));

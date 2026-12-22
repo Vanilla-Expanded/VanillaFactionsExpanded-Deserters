@@ -82,49 +82,76 @@ public class VisibilityEffect_RaidChance : VisibilityEffect
 
 public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
 {
-    private static bool Active => WorldComponent_Deserters.Instance is { Active: true } world
-                               && world.ActiveEffects.Any(effect => effect is VisibilityEffect_AerodroneBombardment);
+    public override void OnActivate() => WorldComponent_Deserters.Instance.Bombardment.Start();
 
-    public override void OnActivate() => SyncSchedule();
+    public override void OnLoadActive() => WorldComponent_Deserters.Instance.Bombardment.Resume();
 
-    public override void OnDeactivate() => SyncSchedule();
+    public override void OnDeactivate() => WorldComponent_Deserters.Instance.Bombardment.Stop();
+}
 
-    internal static void SyncSchedule()
+internal sealed class AerodroneBombardment : IExposable
+{
+    private int nextTick = -1;
+    private bool warned;
+    private bool active;
+
+    public void Start()
     {
-        var active = Active;
-        var queue = WorldComponent_Deserters.Instance.EventQueue;
-        var pending = queue.ToList();
-        queue.Clear();
-        var scheduled = false;
-        foreach (var (action, tick) in pending)
-        {
-            if (action == Schedule || action == Trigger)
-            {
-                if (!active || scheduled) continue;
-                scheduled = true;
-            }
-
-            queue.Enqueue(action, tick);
-        }
-
-        if (active && !scheduled) ScheduleNext();
+        active = true;
+        warned = false;
+        nextTick = Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay);
     }
 
-    private static void ScheduleNext() =>
-        Utilities.Schedule(Schedule, Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay));
-
-    private static void Schedule()
+    public void Resume()
     {
-        if (!Active) return;
-        Find.LetterStack.ReceiveLetter(LetterMaker.MakeLetter("VFED.AerodroneBombardment".Translate(),
-            "VFED.AerodroneBombardment.Desc".Translate(Faction.OfEmpire.NameColored), LetterDefOf.NegativeEvent, Faction.OfEmpire));
-        Utilities.Schedule(Trigger, Find.TickManager.TicksGame + 60f.SecondsToTicks());
+        if (nextTick < 0) Start();
+        else active = true;
+    }
+
+    public void Stop()
+    {
+        active = false;
+        nextTick = -1;
+        warned = false;
+    }
+
+    public void Tick()
+    {
+        if (!active || Find.TickManager.TicksGame < nextTick) return;
+        if (!warned)
+        {
+            warned = true;
+            nextTick = Find.TickManager.TicksGame + 60f.SecondsToTicks();
+            Find.LetterStack.ReceiveLetter(LetterMaker.MakeLetter("VFED.AerodroneBombardment".Translate(),
+                "VFED.AerodroneBombardment.Desc".Translate(Faction.OfEmpire.NameColored), LetterDefOf.NegativeEvent, Faction.OfEmpire));
+            return;
+        }
+
+        Trigger();
+        if (active) Start();
+    }
+
+    public void ExposeData()
+    {
+        Scribe_Values.Look(ref nextTick, nameof(nextTick), -1);
+        Scribe_Values.Look(ref warned, nameof(warned));
+    }
+
+    public bool TryImportLegacyEvent(string action, int tick)
+    {
+        var strike = action.StartsWith("Trigger.VFED.VisibilityEffect_AerodroneBombardment,", System.StringComparison.Ordinal);
+        if (!strike && !action.StartsWith("Schedule.VFED.VisibilityEffect_AerodroneBombardment,", System.StringComparison.Ordinal)) return false;
+        if (nextTick < 0 || tick < nextTick)
+        {
+            nextTick = tick;
+            warned = strike;
+        }
+
+        return true;
     }
 
     private static void Trigger()
     {
-        if (!Active) return;
-
         static bool IsPlayer(Thing t) => t.Faction.IsPlayerSafe();
 
         foreach (var map in Find.Maps.Where(map => map.IsPlayerHome))
@@ -149,8 +176,6 @@ public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
                     target.Position.DoAerodroneStrike(map);
                 }
         }
-
-        ScheduleNext();
     }
 }
 
@@ -177,7 +202,8 @@ public class VisibilityEffect_GameCondition : VisibilityEffect
     public override void OnActivate()
     {
         base.OnActivate();
-        if (!Find.World.GameConditionManager.ActiveConditions.Any(cond => cond.def == gameCondition))
+        if (!Find.World.GameConditionManager.ActiveConditions.Any(cond =>
+                cond.def == gameCondition && cond is not GameCondition_DivineInferno { BombardmentEnded: true }))
             Find.World.GameConditionManager.RegisterCondition(GameConditionMaker.MakeCondition(gameCondition, durationDays.DaysToTicks()));
     }
 

@@ -25,6 +25,7 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
 
     public bool Active;
     public List<VisibilityEffect> ActiveEffects = new();
+    internal AerodroneBombardment Bombardment = new();
     public Dictionary<Site, SiteExtraData> DataForSites = new();
     public PriorityQueue<Action, int> EventQueue = new();
     public bool Locked;
@@ -73,6 +74,8 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
                 foreach (var effect in ActiveEffects)
                     effect.TickDay();
             }
+
+            Bombardment.Tick();
         }
 
         while (EventQueue.TryPeek(out _, out var tick) && tick <= Find.TickManager.TicksGame) EventQueue.Dequeue()();
@@ -315,6 +318,24 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
         Scribe_Values.Look(ref Visibility, "visibility");
         Scribe_Collections.Look(ref ServiceQuests, "serviceQuests", LookMode.Reference);
         Scribe_Collections.Look(ref PlotMissions, "plotMissions", LookMode.Deep);
+        Scribe_Deep.Look(ref Bombardment, "aerodroneBombardment");
+        Bombardment ??= new();
+        ExposeEventQueue();
+
+        if (Scribe.mode == LoadSaveMode.Saving) DataForSites.RemoveAll(kv => kv.Key.Destroyed);
+
+        Scribe_Collections.Look(ref DataForSites, "extraSiteData", LookMode.Reference, LookMode.Deep, ref tempSiteKeys, ref tempExtraDataValues);
+
+        ServiceQuests ??= new();
+        DataForSites ??= new();
+        PlotMissions ??= new();
+
+        if (Scribe.mode == LoadSaveMode.PostLoadInit) Notify_VisibilityChanged(true);
+    }
+
+    private void ExposeEventQueue()
+    {
+        if (Scribe.mode == LoadSaveMode.Saving && EventQueue.Count == 0) return;
         if (Scribe.EnterNode("eventQueue"))
             try
             {
@@ -340,27 +361,15 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
                     {
                         if (node.Name != "li" || node["triggerTick"] == null || node["action"] == null) continue;
                         var priority = ParseHelper.FromString<int>(node["triggerTick"].InnerText);
-                        var action = node["action"].InnerText.DeserializeAction();
+                        var name = node["action"].InnerText;
+                        if (Bombardment.TryImportLegacyEvent(name, priority)) continue;
 
+                        var action = name.DeserializeAction();
                         if (action != null) EventQueue.Enqueue(action, priority);
                     }
                 }
             }
             finally { Scribe.ExitNode(); }
-
-        if (Scribe.mode == LoadSaveMode.Saving) DataForSites.RemoveAll(kv => kv.Key.Destroyed);
-
-        Scribe_Collections.Look(ref DataForSites, "extraSiteData", LookMode.Reference, LookMode.Deep, ref tempSiteKeys, ref tempExtraDataValues);
-
-        ServiceQuests ??= new();
-        DataForSites ??= new();
-        PlotMissions ??= new();
-
-        if (Scribe.mode == LoadSaveMode.PostLoadInit)
-        {
-            Notify_VisibilityChanged(true);
-            VisibilityEffect_AerodroneBombardment.SyncSchedule();
-        }
     }
 
     [HarmonyPatch(typeof(Building_CommsConsole), nameof(Building_CommsConsole.GetCommTargets))]
