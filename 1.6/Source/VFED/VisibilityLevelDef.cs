@@ -82,31 +82,40 @@ public class VisibilityEffect_RaidChance : VisibilityEffect
 
 public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
 {
-    private static bool active;
+    private static bool Active => WorldComponent_Deserters.Instance is { Active: true } world
+                               && world.ActiveEffects.Any(effect => effect is VisibilityEffect_AerodroneBombardment);
 
-    public override void OnActivate()
+    public override void OnActivate() => SyncSchedule();
+
+    public override void OnDeactivate() => SyncSchedule();
+
+    internal static void SyncSchedule()
     {
-        base.OnActivate();
-        active = true;
+        var active = Active;
+        var queue = WorldComponent_Deserters.Instance.EventQueue;
+        var pending = queue.ToList();
+        queue.Clear();
+        var scheduled = false;
+        foreach (var (action, tick) in pending)
+        {
+            if (action == Schedule || action == Trigger)
+            {
+                if (!active || scheduled) continue;
+                scheduled = true;
+            }
 
+            queue.Enqueue(action, tick);
+        }
+
+        if (active && !scheduled) ScheduleNext();
+    }
+
+    private static void ScheduleNext() =>
         Utilities.Schedule(Schedule, Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay));
-    }
-
-    public override void OnLoadActive()
-    {
-        base.OnLoadActive();
-        active = true;
-    }
-
-    public override void OnDeactivate()
-    {
-        base.OnDeactivate();
-        active = false;
-    }
 
     private static void Schedule()
     {
-        if (!active) return;
+        if (!Active) return;
         Find.LetterStack.ReceiveLetter(LetterMaker.MakeLetter("VFED.AerodroneBombardment".Translate(),
             "VFED.AerodroneBombardment.Desc".Translate(Faction.OfEmpire.NameColored), LetterDefOf.NegativeEvent, Faction.OfEmpire));
         Utilities.Schedule(Trigger, Find.TickManager.TicksGame + 60f.SecondsToTicks());
@@ -114,7 +123,7 @@ public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
 
     private static void Trigger()
     {
-        if (!active) return;
+        if (!Active) return;
 
         static bool IsPlayer(Thing t) => t.Faction.IsPlayerSafe();
 
@@ -141,7 +150,7 @@ public class VisibilityEffect_AerodroneBombardment : VisibilityEffect
                 }
         }
 
-        Utilities.Schedule(Schedule, Find.TickManager.TicksGame + Rand.Range(2 * GenDate.TicksPerDay, 3 * GenDate.TicksPerDay));
+        ScheduleNext();
     }
 }
 
@@ -162,6 +171,8 @@ public class VisibilityEffect_GameCondition : VisibilityEffect
 {
     public float durationDays;
     public GameConditionDef gameCondition;
+
+    public override void OnLoadActive() => OnActivate();
 
     public override void OnActivate()
     {

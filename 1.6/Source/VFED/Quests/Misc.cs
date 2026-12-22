@@ -164,7 +164,7 @@ public class QuestNode_MakeLord : QuestNode
 {
     public enum LordJobType
     {
-        Assault, Defend, Assist
+        Unspecified = -1, Assault, Defend, Assist
     }
 
     public SlateRef<bool> canFlee;

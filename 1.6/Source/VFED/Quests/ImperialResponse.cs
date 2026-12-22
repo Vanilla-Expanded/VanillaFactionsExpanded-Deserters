@@ -81,8 +81,10 @@ public class QuestPart_ImperialResponse : QuestPartActivable
     {
         base.Complete(signalArgs);
         if (quest.State != QuestState.Ongoing || !mapParent.HasMap || responseDef == null) return;
-        var visibility = WorldComponent_Deserters.Instance.Visibility;
-        var visibilityLevel = WorldComponent_Deserters.Instance.VisibilityLevel;
+        var deserters = WorldComponent_Deserters.Instance;
+        if (!deserters.Active) return;
+        var visibility = deserters.Visibility;
+        var visibilityLevel = deserters.VisibilityLevel;
         var map = mapParent.Map;
         if (responseDef.reinforcements != null)
         {
@@ -114,10 +116,10 @@ public class QuestPart_ImperialResponse : QuestPartActivable
 
         if (responseDef.gameCondition != null) map.gameConditionManager.RegisterCondition(GameConditionMaker.MakeConditionPermanent(responseDef.gameCondition));
 
-        WorldComponent_Deserters.Instance.Visibility += Mathf.CeilToInt(visibility * 0.1f);
-
-        Messages.Message("VFED.ResponseMessage".Translate(Mathf.CeilToInt(visibility * 0.1f), WorldComponent_Deserters.Instance.Visibility),
-            MessageTypeDefOf.NegativeEvent);
+        Utilities.ChangeVisibility(Mathf.CeilToInt(visibility * 0.1f), quest);
+        var increase = deserters.Visibility - visibility;
+        if (increase > 0)
+            Messages.Message("VFED.ResponseMessage".Translate(increase, deserters.Visibility), MessageTypeDefOf.NegativeEvent);
     }
 
     public override void ExposeData()

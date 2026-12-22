@@ -150,15 +150,17 @@ public class DeserterTabWorker_Services : DeserterTabWorker
 
         var basketRect = inRect.TakeTopPart(150);
         selected.GetIntelCost(out var intelCost, out var criticalIntelCost);
+        var quests = WorldComponent_Deserters.Instance.ServiceQuests;
+        var canActivate = selected.State == QuestState.NotYetAccepted && quests.Contains(selected);
         if (DesertersUIUtility.DoPurchaseButton(basketRect.TakeRightPart(150).ContractedBy(30).TopPartPixels(60), "VFED.Activate".Translate(), intelCost,
-                criticalIntelCost,
-                Parent))
+                criticalIntelCost, Parent, forceDisabled: !canActivate))
         {
             selected.hidden = false;
             selected.hiddenInUI = false;
-            WorldComponent_Deserters.Instance.ServiceQuests.Remove(selected);
+            quests.Remove(selected);
             WorldComponent_Deserters.Instance.EnsureQuestListFilled();
             DesertersUIUtility.AcceptQuest(selected, Parent);
+            selected = null;
         }
 
         DesertersUIUtility.DrawIntelCost(ref basketRect, "VFED.TotalQuestCost".Translate(), intelCost, criticalIntelCost);

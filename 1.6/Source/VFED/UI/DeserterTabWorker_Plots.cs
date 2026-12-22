@@ -23,8 +23,9 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
     public override void Notify_Open(Dialog_DeserterNetwork parent)
     {
         base.Notify_Open(parent);
-        if (WorldComponent_Deserters.Instance.PlotMissions.NullOrEmpty()) WorldComponent_Deserters.Instance.InitializePlots();
-        selectedPlot ??= WorldComponent_Deserters.Instance.PlotMissions[0];
+        var plots = WorldComponent_Deserters.Instance.PlotMissions;
+        if (plots.NullOrEmpty()) WorldComponent_Deserters.Instance.InitializePlots();
+        if (selectedPlot?.Available != true || !plots.Contains(selectedPlot)) selectedPlot = plots.Find(plot => plot.Available);
     }
 
     public override void DoLeftPart(Rect inRect)
@@ -98,6 +99,7 @@ public class DeserterTabWorker_Plots : DeserterTabWorker
     {
         using (new TextBlock(GameFont.Medium))
             Widgets.Label(inRect.TakeTopPart(30).ContractedBy(3, 0), "VFED.PlotDesc".Translate());
+        if (selectedPlot?.quest == null) return;
         if (selectedPlot.quest.State == QuestState.NotYetAccepted)
         {
             Rect descRect;

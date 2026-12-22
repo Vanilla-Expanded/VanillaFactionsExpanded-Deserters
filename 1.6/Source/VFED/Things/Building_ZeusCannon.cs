@@ -113,15 +113,29 @@ public class Building_ZeusCannon : Building
         if (state == CannonState.Firing) DrawFiringEffects(drawLoc, angle);
     }
 
+    private static Mesh[] CreateBeamMeshes()
+    {
+        var meshes = new Mesh[6];
+        for (var i = 0; i < meshes.Length; i++) meshes[i] = LightningBeamMeshPool.RandomBeamMesh;
+        return meshes;
+    }
+
     private void DrawFiringEffects(Vector3 drawLoc, float angle)
     {
         var firingPct = Mathf.InverseLerp(30, 45, ticksLeftInState);
         if (firingPct <= 0) return;
+        if (beamMeshes == null)
+        {
+            Rand.PushState(thingIDNumber);
+            try { beamMeshes = CreateBeamMeshes(); }
+            finally { Rand.PopState(); }
+        }
+
         drawLoc += (Vector3.left * 2.7f).RotatedBy(angle);
         Graphics.DrawMesh(GunInnerMesh, drawLoc, Quaternion.AngleAxis(angle, Vector3.up), FadedMaterialPool.FadedVersionOf(LightningMat, firingPct), 0);
         drawLoc += (Vector3.left * 0.5f).RotatedBy(angle);
         drawLoc.y = AltitudeLayer.Weather.AltitudeFor();
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < beamMeshes.Length; i++)
             Graphics.DrawMesh(beamMeshes[i], drawLoc + (Vector3.forward * (i % 3 * 0.3f - 0.5f)).RotatedBy(angle), Quaternion.AngleAxis(angle - 90, Vector3.up),
                 FadedMaterialPool.FadedVersionOf(LightningMat, firingPct), 0);
         var s = 90 * Mathf.InverseLerp(60, 45, ticksLeftInState);
@@ -213,17 +227,7 @@ public class Building_ZeusCannon : Building
         sustainer?.End();
         sustainer = null;
 
-        if (state == CannonState.Firing)
-        {
-            beamMeshes = new Mesh[6];
-            beamMeshes[0] = LightningBeamMeshPool.RandomBeamMesh;
-            beamMeshes[1] = LightningBeamMeshPool.RandomBeamMesh;
-            beamMeshes[2] = LightningBeamMeshPool.RandomBeamMesh;
-            beamMeshes[3] = LightningBeamMeshPool.RandomBeamMesh;
-            beamMeshes[4] = LightningBeamMeshPool.RandomBeamMesh;
-            beamMeshes[5] = LightningBeamMeshPool.RandomBeamMesh;
-        }
-        else beamMeshes = null;
+        beamMeshes = state == CannonState.Firing ? CreateBeamMeshes() : null;
 
         if (state == CannonState.Charging) VFED_DefOf.VFE_ZeusCannon_Recharging.PlayOneShot(this);
     }

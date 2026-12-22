@@ -49,8 +49,6 @@ public static class DesertersUIUtility
 
     public static void AcceptQuest(Quest quest, Dialog_DeserterNetwork parent)
     {
-        if (quest.State != QuestState.NotYetAccepted) return;
-
         quest.Accept(null);
         SoundDefOf.Quest_Accepted.PlayOneShotOnCamera();
         parent.Close();

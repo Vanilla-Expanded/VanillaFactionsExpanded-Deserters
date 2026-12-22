@@ -47,9 +47,15 @@ public static class DeserterServiceWorkers
     public static void DelayResponse() => TryDelayResponse();
     public static void TauntImperials() => TryTauntImperials();
 
+    private static bool Reject(TaggedString reason)
+    {
+        Messages.Message(reason, MessageTypeDefOf.RejectInput, false);
+        return false;
+    }
+
     public static bool TryLowerVisibility()
     {
-        if (WorldComponent_Deserters.Instance.Visibility <= 0) return false;
+        if (WorldComponent_Deserters.Instance.Visibility <= 0) return Reject("VFED.VisibilityAlreadyZero".Translate());
         Utilities.ChangeVisibility(-1);
         return true;
     }
@@ -68,8 +74,10 @@ public static class DeserterServiceWorkers
 
     public static bool TryIncreaseGoodwill()
     {
-        if (!Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5)).TryRandomElement(out var faction) ||
-            !faction.TryAffectGoodwillWith(Faction.OfPlayer, 5)) return false;
+        if (!Find.FactionManager.GetFactions().Where(f => f.CanChangeGoodwillFor(Faction.OfPlayer, 5)).TryRandomElement(out var faction))
+            return Reject("VFED.NoEligibleGoodwillFaction".Translate());
+        if (!faction.TryAffectGoodwillWith(Faction.OfPlayer, 5))
+            return Reject("VFED.ServiceGoodwillFailed".Translate(faction.NameColored));
 
         Messages.Message("VFED.ServiceIncreasedGoodwill".Translate(faction.NameColored), MessageTypeDefOf.PositiveEvent);
         return true;
@@ -91,18 +99,21 @@ public static class DeserterServiceWorkers
             }
         }
 
-        return delayed;
+        if (!delayed) return Reject("VFED.NoActiveImperialResponse".Translate());
+        return true;
     }
 
     public static bool TryTauntImperials()
     {
         var map = Find.CurrentMap;
-        return IncidentDefOf.RaidEnemy.Worker.TryExecute(new()
+        var triggered = IncidentDefOf.RaidEnemy.Worker.TryExecute(new()
         {
             points = StorytellerUtility.DefaultThreatPointsNow(map),
             faction = Faction.OfEmpire,
             target = map
         });
+        if (!triggered) return Reject("VFED.TauntImperialsFailed".Translate());
+        return true;
     }
 
     public static void ChangeCritical()

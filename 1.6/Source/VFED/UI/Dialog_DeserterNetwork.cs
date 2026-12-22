@@ -5,7 +5,6 @@ using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
-using Verse.Sound;
 using VEF.Utils;
 
 namespace VFED;
@@ -58,11 +57,7 @@ public class Dialog_DeserterNetwork : Window
             return false;
         }
 
-        if (tryAction != null && !tryAction())
-        {
-            SoundDefOf.ClickReject.PlayOneShotOnCamera();
-            return false;
-        }
+        if (tryAction != null && !tryAction()) return false;
 
         TradeUtility.LaunchThingsOfType(VFED_DefOf.VFED_Intel, normal, Map, null);
         TradeUtility.LaunchThingsOfType(VFED_DefOf.VFED_CriticalIntel, critical, Map, null);

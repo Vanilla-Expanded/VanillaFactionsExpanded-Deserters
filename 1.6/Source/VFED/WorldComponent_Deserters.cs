@@ -110,12 +110,17 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
 
     }
 
-    public void BetrayDeserters(Quest fromQuest)
+    public void EndDesertion()
     {
         Active = false;
         Locked = true;
         Visibility = 0;
-        VisibilityLevel = null;
+        Notify_VisibilityChanged();
+    }
+
+    public void BetrayDeserters(Quest fromQuest)
+    {
+        EndDesertion();
 
         Faction.OfEmpire.TryAffectGoodwillWith(Faction.OfPlayer, 200, false, false);
 
@@ -133,7 +138,13 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
         Visibility = Mathf.Clamp(Visibility, 0, 100);
         var oldEffects = ActiveEffects.ListFullCopy();
         ActiveEffects.Clear();
-        if (!Active) return;
+        if (!Active)
+        {
+            VisibilityLevel = null;
+            foreach (var effect in oldEffects) effect.OnDeactivate();
+            return;
+        }
+
         var oldLevel = VisibilityLevel;
         foreach (var def in DefDatabase<VisibilityLevelDef>.AllDefs.OrderBy(def => def.visibilityRange.max))
         {
@@ -151,6 +162,8 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
                 break;
             }
         }
+
+        if (oldLevel != VisibilityLevel) ContrabandManager.RecalculateTotals();
 
         if (fromLoad)
             foreach (var effect in ActiveEffects)
@@ -329,7 +342,7 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
                         var priority = ParseHelper.FromString<int>(node["triggerTick"].InnerText);
                         var action = node["action"].InnerText.DeserializeAction();
 
-                        EventQueue.Enqueue(action, priority);
+                        if (action != null) EventQueue.Enqueue(action, priority);
                     }
                 }
             }
@@ -343,7 +356,11 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
         DataForSites ??= new();
         PlotMissions ??= new();
 
-        Notify_VisibilityChanged(true);
+        if (Scribe.mode == LoadSaveMode.PostLoadInit)
+        {
+            Notify_VisibilityChanged(true);
+            VisibilityEffect_AerodroneBombardment.SyncSchedule();
+        }
     }
 
     [HarmonyPatch(typeof(Building_CommsConsole), nameof(Building_CommsConsole.GetCommTargets))]
@@ -357,6 +374,7 @@ public class WorldComponent_Deserters : WorldComponent, ICommunicable, ILoadRefe
         {
             Faction.OfEmpire.TryAffectGoodwillWith(Faction.OfPlayer, 75);
             Instance.Active = false;
+            Instance.Notify_VisibilityChanged();
         }
         else Instance.JoinDeserters(null);
     }
